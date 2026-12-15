@@ -1,7 +1,2 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.env
-.pytest_cache/
-.coverage
+# Created by pytest automatically.
+*
