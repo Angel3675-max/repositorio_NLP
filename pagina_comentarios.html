@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Extractor de comentarios | NLP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235b49bd'/%3E%3Ctext x='50' y='64' font-size='34' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ENLP%3C/text%3E%3C/svg%3E">
+  <style>
+    :root { font-family: "Segoe UI", Arial, sans-serif; color: #1d2940; background: #f3f5fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px; }
+    .contenedor { max-width: 1050px; margin: auto; }
+    header { margin-bottom: 24px; }
+    .etiqueta { color: #6652c8; font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+    h1 { margin: 8px 0; font-size: clamp(26px, 4vw, 36px); }
+    .subtitulo { color: #68748b; margin: 0; }
+    .panel { background: white; border: 1px solid #e4e8f1; border-radius: 16px; padding: 24px; box-shadow: 0 8px 28px #26365a0c; margin-bottom: 20px; }
+    label { display: block; font-weight: 700; margin-bottom: 9px; }
+    input { width: 100%; padding: 13px 14px; border: 1px solid #d8deea; border-radius: 9px; font-size: 15px; outline: none; }
+    input:focus { border-color: #6652c8; box-shadow: 0 0 0 3px #6652c81c; }
+    .ayuda { color: #778198; font-size: 12px; margin: 8px 0 18px; }
+    .acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+    button { border: 0; border-radius: 9px; padding: 12px 18px; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .principal { color: white; background: #5b49bd; }
+    .secundario { color: #5141a9; background: #efedff; }
+    .estado { margin-top: 16px; color: #65718a; font-size: 14px; min-height: 20px; }
+    .estadisticas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+    .dato { background: white; border: 1px solid #e4e8f1; border-radius: 13px; padding: 16px; }
+    .dato span { display: block; color: #778198; font-size: 12px; }
+    .dato strong { display: block; margin-top: 5px; font-size: 25px; }
+    .encabezado-lista { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .encabezado-lista h2 { margin: 0; font-size: 19px; }
+    .comentario { border: 1px solid #edf0f5; border-radius: 11px; padding: 15px; margin-top: 10px; }
+    .comentario p { margin: 0 0 10px; line-height: 1.5; white-space: pre-wrap; }
+    .meta { color: #7a8498; font-size: 12px; overflow-wrap: anywhere; }
+    .vacio { color: #7a8498; text-align: center; padding: 28px 10px; }
+    a.volver { display: inline-block; margin-bottom: 12px; color: #5141a9; font-size: 13px; font-weight: 700; text-decoration: none; }
+    a.volver:hover { text-decoration: underline; }
+    a.secundario { display: inline-flex; align-items: center; text-decoration: none; }
+    @media (max-width: 600px) { .estadisticas { grid-template-columns: 1fr; } .panel { padding: 18px; } }
+  </style>
+</head>
+<body>
+  <main class="contenedor">
+    <header>
+      <a class="volver" href="/">← Volver al analizador</a>
+      <div class="etiqueta">Proyecto de procesamiento de lenguaje natural</div>
+      <h1>Extractor de comentarios web</h1>
+      <p class="subtitulo">Obtén comentarios públicos de una página y guárdalos para analizarlos con NLP.</p>
+    </header>
+
+    <section class="panel">
+      <form id="formulario">
+        <label for="url">URL de la página web</label>
+        <input id="url" type="url" placeholder="https://ejemplo.com/articulo" required>
+        <p class="ayuda">La página debe permitir el acceso público y mostrar los comentarios en su HTML.</p>
+        <div class="acciones">
+          <button class="principal" id="btnExtraer" type="submit">Extraer comentarios</button>
+          <button class="secundario" id="btnActualizar" type="button">Ver comentarios guardados</button>
+          <a class="secundario" href="/?guardados=1">Analizar estos comentarios</a>
+        </div>
+      </form>
+      <div class="estado" id="estado" role="status">Conecta con el servidor para comenzar.</div>
+    </section>
+
+    <section class="estadisticas" aria-label="Resumen">
+      <div class="dato"><span>Comentarios mostrados</span><strong id="total">0</strong></div>
+      <div class="dato"><span>Nuevos guardados</span><strong id="nuevos">0</strong></div>
+      <div class="dato"><span>Estado del servidor</span><strong id="servidor" style="font-size:17px">Sin verificar</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="encabezado-lista">
+        <h2>Comentarios extraídos</h2>
+        <button class="secundario" id="btnCsv" type="button">Descargar CSV</button>
+      </div>
+      <div id="lista" class="vacio">Todavía no hay comentarios para mostrar.</div>
+    </section>
+  </main>
+
+  <script>
+    // Mismo origen que la API principal (o el scraper en el puerto 8001).
+    const API = '';
+    const $ = (id) => document.getElementById(id);
+    let comentariosActuales = [];
+
+    function mostrarComentarios(comentarios) {
+      comentariosActuales = comentarios || [];
+      $('total').textContent = comentariosActuales.length;
+      const lista = $('lista');
+      lista.replaceChildren();
+      if (!comentariosActuales.length) {
+        lista.className = 'vacio';
+        lista.textContent = 'No se encontraron comentarios. Prueba con otra página pública.';
+        return;
+      }
+      lista.className = '';
+      comentariosActuales.forEach((item) => {
+        const tarjeta = document.createElement('article');
+        tarjeta.className = 'comentario';
+        const texto = document.createElement('p');
+        texto.textContent = item.texto || item.comentario || '';
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `Autor: ${item.autor || 'No identificado'} · Fecha: ${item.fecha || 'No disponible'} · URL: ${item.url || ''}`;
+        tarjeta.append(texto, meta);
+        lista.appendChild(tarjeta);
+      });
+    }
+
+    async function cargarGuardados() {
+      $('estado').textContent = 'Consultando comentarios guardados...';
+      try {
+        const respuesta = await fetch(`${API}/comentarios`);
+        if (!respuesta.ok) throw new Error(`Error del servidor (${respuesta.status})`);
+        const datos = await respuesta.json();
+        mostrarComentarios(datos.comentarios);
+        $('servidor').textContent = 'Conectado';
+        $('estado').textContent = `Se cargaron ${datos.total} comentarios guardados.`;
+      } catch (error) {
+        $('servidor').textContent = 'Desconectado';
+        $('estado').textContent = `No se pudo conectar. Inicia el servidor NLP. ${error.message}`;
+      }
+    }
+
+    $('formulario').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const url = $('url').value.trim();
+      const boton = $('btnExtraer');
+      boton.disabled = true;
+      boton.textContent = 'Extrayendo...';
+      $('estado').textContent = 'Descargando la página y buscando comentarios...';
+      try {
+        const respuesta = await fetch(`${API}/scrape`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const datos = await respuesta.json();
+        if (!respuesta.ok) throw new Error(datos.detail || 'No se pudo extraer la página.');
+        mostrarComentarios(datos.comentarios);
+        $('nuevos').textContent = datos.guardados;
+        $('servidor').textContent = 'Conectado';
+        $('estado').textContent = `${datos.mensaje}. Encontrados: ${datos.encontrados}. Nuevos guardados: ${datos.guardados}.`;
+      } catch (error) {
+        $('estado').textContent = `Error: ${error.message}`;
+      } finally {
+        boton.disabled = false;
+        boton.textContent = 'Extraer comentarios';
+      }
+    });
+
+    $('btnActualizar').addEventListener('click', cargarGuardados);
+    $('btnCsv').addEventListener('click', () => {
+      if (!comentariosActuales.length) {
+        $('estado').textContent = 'No hay comentarios para descargar.';
+        return;
+      }
+      const columnas = ['texto', 'autor', 'fecha', 'url'];
+      const escapar = (valor) => `"${String(valor ?? '').replaceAll('"', '""')}"`;
+      const contenido = [columnas.join(','), ...comentariosActuales.map(fila => columnas.map(c => escapar(fila[c])).join(','))].join('\r\n');
+      const blob = new Blob(['\ufeff' + contenido], { type: 'text/csv;charset=utf-8;' });
+      const enlace = document.createElement('a');
+      enlace.href = URL.createObjectURL(blob);
+      enlace.download = 'comentarios_extraidos.csv';
+      enlace.click();
+      URL.revokeObjectURL(enlace.href);
+    });
+
+    cargarGuardados();
+  </script>
+</body>
+</html>
