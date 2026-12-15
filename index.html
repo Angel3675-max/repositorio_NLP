@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analizador NLP · Sentimiento de comentarios</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235b49bd'/%3E%3Ctext x='50' y='64' font-size='34' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ENLP%3C/text%3E%3C/svg%3E">
+
+<style>
+:root {
+    --fondo: #f4f5fb;
+    --panel: #ffffff;
+    --borde: #e4e8f1;
+    --texto: #1d2940;
+    --suave: #68748b;
+    --indigo: #5b49bd;
+    --indigo-oscuro: #453597;
+    --indigo-claro: #efedff;
+    --verde: #1e8449;
+    --verde-fondo: #e9f7ef;
+    --rojo: #c0392b;
+    --rojo-fondo: #fdedec;
+    --gris: #5d6d7e;
+    --gris-fondo: #f2f4f5;
+    --sombra: 0 10px 30px rgba(38, 54, 90, .07);
+    --radio: 14px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--texto);
+    background:
+        radial-gradient(circle at 10% 0%, #e9e5ff 0, transparent 32%),
+        radial-gradient(circle at 90% 10%, #e2f0ff 0, transparent 30%),
+        var(--fondo);
+}
+
+code {
+    background: var(--indigo-claro);
+    color: var(--indigo-oscuro);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: .92em;
+}
+
+.contenedor {
+    width: min(1080px, 92%);
+    margin: 0 auto;
+}
+
+.cabecera {
+    padding: 22px 0 8px;
+}
+
+.cabecera-interna {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.logo {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, var(--indigo), #7a68e0);
+    color: white;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    box-shadow: 0 8px 18px rgba(91, 73, 189, .28);
+}
+
+.marca strong {
+    display: block;
+    font-size: 17px;
+    line-height: 1.2;
+}
+
+.marca small {
+    display: block;
+    color: var(--suave);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+nav {
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--borde);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .75);
+    backdrop-filter: blur(8px);
+}
+
+nav a {
+    padding: 8px 15px;
+    border-radius: 999px;
+    color: var(--suave);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+nav a:hover {
+    color: var(--indigo-oscuro);
+}
+
+nav a.activo {
+    background: var(--indigo);
+    color: white;
+}
+
+main {
+    padding-bottom: 24px;
+}
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    padding: 24px;
+    box-shadow: var(--sombra);
+    margin-top: 18px;
+}
+
+.panel-cabecera {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.panel h2 {
+    font-size: 19px;
+    margin-bottom: 5px;
+}
+
+.panel-cabecera p {
+    color: var(--suave);
+    font-size: 13px;
+    line-height: 1.5;
+    max-width: 640px;
+}
+
+.boton {
+    border: 0;
+    border-radius: 9px;
+    padding: 12px 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.boton:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.boton:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.principal {
+    background: var(--indigo);
+    color: white;
+    box-shadow: 0 8px 18px rgba(91, 73, 189, .22);
+}
+
+.principal:hover:not(:disabled) {
+    background: var(--indigo-oscuro);
+}
+
+.secundario {
+    background: var(--indigo-claro);
+    color: var(--indigo-oscuro);
+}
+
+.zona {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 34px 18px;
+    border: 2px dashed #cfd5e6;
+    border-radius: 13px;
+    background: #fbfbff;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.zona:hover,
+.zona:focus-visible,
+.zona.arrastrando {
+    border-color: var(--indigo);
+    background: #f7f5ff;
+    outline: none;
+}
+
+.zona.arrastrando {
+    transform: scale(1.005);
+}
+
+.zona.con-archivo {
+    border-style: solid;
+    border-color: #b9aef2;
+    background: #faf9ff;
+}
+
+.zona-icono {
+    font-size: 30px;
+    line-height: 1;
+}
+
+.zona-titulo {
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.zona-ayuda {
+    color: var(--suave);
+    font-size: 12px;
+}
+
+.archivo-nombre {
+    margin-top: 5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--indigo-claro);
+    color: var(--indigo-oscuro);
+    font-size: 12px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.acciones {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+.estado {
+    min-height: 21px;
+    margin-top: 14px;
+    font-size: 13.5px;
+    color: var(--suave);
+}
+
+.estado.error {
+    color: var(--rojo);
+    font-weight: 600;
+}
+
+.estado.exito {
+    color: var(--verde);
+    font-weight: 600;
+}
+
+.resumen {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.tarjeta {
+    position: relative;
+    overflow: hidden;
+    padding: 16px;
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    background: #fbfbfe;
+}
+
+.tarjeta span {
+    display: block;
+    color: var(--suave);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.tarjeta strong {
+    display: block;
+    margin: 6px 0 2px;
+    font-size: 28px;
+    line-height: 1;
+}
+
+.tarjeta small {
+    color: var(--suave);
+    font-size: 12px;
+}
+
+.tarjeta.total {
+    background: linear-gradient(135deg, #f0edff, #faf9ff);
+    border-color: #ddd5ff;
+}
+
+.tarjeta.positivo {
+    background: var(--verde-fondo);
+    border-color: #cdebd9;
+}
+
+.tarjeta.positivo strong,
+.tarjeta.positivo small {
+    color: var(--verde);
+}
+
+.tarjeta.neutro {
+    background: var(--gris-fondo);
+    border-color: #e0e5ea;
+}
+
+.tarjeta.neutro strong,
+.tarjeta.neutro small {
+    color: var(--gris);
+}
+
+.tarjeta.negativo {
+    background: var(--rojo-fondo);
+    border-color: #f4d3d0;
+}
+
+.tarjeta.negativo strong,
+.tarjeta.negativo small {
+    color: var(--rojo);
+}
+
+.mini-barra {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 4px;
+    background: rgba(0, 0, 0, .06);
+}
+
+.mini-barra i {
+    display: block;
+    height: 100%;
+    width: 0;
+    transition: width .45s ease;
+}
+
+.positivo .mini-barra i {
+    background: var(--verde);
+}
+
+.neutro .mini-barra i {
+    background: var(--gris);
+}
+
+.negativo .mini-barra i {
+    background: var(--rojo);
+}
+
+.barra {
+    display: flex;
+    height: 11px;
+    margin-top: 16px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #eceef5;
+}
+
+.barra-segmento {
+    display: block;
+    height: 100%;
+    width: 0;
+    transition: width .45s ease;
+}
+
+.barra-segmento.positiva {
+    background: var(--verde);
+}
+
+.barra-segmento.neutra {
+    background: #93a1b0;
+}
+
+.barra-segmento.negativa {
+    background: var(--rojo);
+}
+
+.sello {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--indigo-claro);
+    color: var(--indigo-oscuro);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.herramientas {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 18px 0 12px;
+}
+
+.buscador {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 280px;
+    max-width: 420px;
+    padding: 9px 13px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: white;
+}
+
+.buscador:focus-within {
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(91, 73, 189, .12);
+}
+
+.buscador input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--texto);
+    background: transparent;
+}
+
+.contador {
+    color: var(--suave);
+    font-size: 12.5px;
+}
+
+.listas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.lista {
+    background: white;
+    border: 1px solid var(--borde);
+    border-top: 4px solid #cbd2e1;
+    border-radius: 12px;
+    padding: 17px;
+    box-shadow: 0 6px 20px rgba(38, 54, 90, .04);
+    min-width: 0;
+}
+
+.lista-positiva {
+    border-top-color: var(--verde);
+}
+
+.lista-neutra {
+    border-top-color: #93a1b0;
+}
+
+.lista-negativa {
+    border-top-color: var(--rojo);
+}
+
+.lista-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.lista-cabecera h3 {
+    font-size: 15px;
+}
+
+.chip {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #eef1f7;
+    color: var(--suave);
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.comentarios {
+    list-style: none;
+    display: grid;
+    gap: 9px;
+}
+
+.comentario {
+    padding: 11px 12px;
+    border: 1px solid #edf0f5;
+    border-radius: 9px;
+    background: #fcfcfe;
+}
+
+.comentario:hover {
+    border-color: #d8dded;
+}
+
+.comentario-texto {
+    font-size: 13.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.comentario-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--suave);
+}
+
+.puntaje,
+.confianza {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 10.5px;
+}
+
+.puntaje.positivo {
+    background: var(--verde-fondo);
+    color: var(--verde);
+}
+
+.puntaje.neutro {
+    background: var(--gris-fondo);
+    color: var(--gris);
+}
+
+.puntaje.negativo {
+    background: var(--rojo-fondo);
+    color: var(--rojo);
+}
+
+.confianza {
+    background: #eef1f7;
+    color: var(--suave);
+}
+
+.comentario-meta a {
+    color: var(--indigo);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.comentario-meta a:hover {
+    text-decoration: underline;
+}
+
+.claves {
+    margin-top: 6px;
+    color: #8a93a6;
+    font-size: 10.5px;
+    overflow-wrap: anywhere;
+}
+
+.vacio {
+    padding: 14px 6px 4px;
+    color: var(--suave);
+    font-size: 12.5px;
+    text-align: center;
+}
+
+.pie {
+    padding: 8px 0 34px;
+}
+
+.pie p {
+    color: #8a93a6;
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.5;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 900px) {
+    .listas {
+        grid-template-columns: 1fr;
+    }
+
+    .resumen {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .contenedor {
+        width: 94%;
+    }
+
+    .panel {
+        padding: 17px;
+    }
+
+    .cabecera-interna {
+        align-items: flex-start;
+    }
+
+    nav {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .resumen {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .tarjeta {
+        padding: 12px;
+    }
+
+    .tarjeta strong {
+        font-size: 23px;
+    }
+
+    .acciones .boton {
+        flex: 1 1 100%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header class="cabecera">
+    <div class="contenedor cabecera-interna">
+        <a class="marca" href="/">
+            <span class="logo">NLP</span>
+            <span>
+                <strong>Analizador de sentimiento</strong>
+                <small>Comentarios en español</small>
+            </span>
+        </a>
+
+        <nav>
+            <a class="activo" href="/">Analizador</a>
+            <a href="/extractor">Extractor web</a>
+        </nav>
+    </div>
+</header>
+
+<main class="contenedor">
+
+    <section class="panel">
+        <div class="panel-cabecera">
+            <div>
+                <h2>Cargar comentarios</h2>
+                <p>
+                    Sube un CSV con una columna <code>texto</code> o
+                    <code>comentario</code>. Si ya extrajiste comentarios de la
+                    web, puedes analizarlos directamente.
+                </p>
+            </div>
+
+            <button id="btnGuardados" class="boton secundario" type="button">
+                Analizar guardados
+            </button>
+        </div>
+
+        <form id="formulario">
+            <label class="zona" id="zona" for="archivo" tabindex="0" role="button">
+                <input id="archivo" type="file" accept=".csv,text/csv" hidden>
+
+                <span class="zona-icono" aria-hidden="true">📄</span>
+                <span class="zona-titulo">
+                    Arrastra tu CSV aquí o haz clic para seleccionarlo
+                </span>
+                <span class="zona-ayuda">
+                    Máximo 5 MB · UTF-8 · comas o punto y coma
+                </span>
+                <span class="archivo-nombre" id="nombreArchivo" hidden></span>
+            </label>
+
+            <div class="acciones">
+                <button id="analizar" class="boton principal" type="submit" disabled>
+                    Analizar comentarios
+                </button>
+                <button id="descargar" class="boton secundario" type="button" disabled>
+                    Descargar Word
+                </button>
+            </div>
+
+            <p id="estado" class="estado" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+
+    <section id="resultados" hidden>
+
+        <div class="panel">
+            <div class="panel-cabecera">
+                <div>
+                    <h2>Resumen</h2>
+                    <p id="origen" class="origen"></p>
+                </div>
+                <span class="sello" id="selloTotal">0 comentarios</span>
+            </div>
+
+            <div class="resumen">
+                <article class="tarjeta total">
+                    <span>Total</span>
+                    <strong id="total">0</strong>
+                    <small>comentarios</small>
+                </article>
+
+                <article class="tarjeta positivo">
+                    <span>Positivos</span>
+                    <strong id="total-positivos">0</strong>
+                    <small id="pct-positivos">0%</small>
+                    <div class="mini-barra"><i id="mini-positivos"></i></div>
+                </article>
+
+                <article class="tarjeta neutro">
+                    <span>Neutros</span>
+                    <strong id="total-neutros">0</strong>
+                    <small id="pct-neutros">0%</small>
+                    <div class="mini-barra"><i id="mini-neutros"></i></div>
+                </article>
+
+                <article class="tarjeta negativo">
+                    <span>Negativos</span>
+                    <strong id="total-negativos">0</strong>
+                    <small id="pct-negativos">0%</small>
+                    <div class="mini-barra"><i id="mini-negativos"></i></div>
+                </article>
+            </div>
+
+            <div class="barra" role="img" aria-label="Distribución de sentimientos">
+                <span class="barra-segmento positiva" id="barra-positiva"></span>
+                <span class="barra-segmento neutra" id="barra-neutra"></span>
+                <span class="barra-segmento negativa" id="barra-negativa"></span>
+            </div>
+        </div>
+
+        <div class="herramientas">
+            <label class="buscador" for="buscar">
+                <span aria-hidden="true">🔎</span>
+                <input id="buscar" type="search" placeholder="Buscar dentro de los comentarios...">
+            </label>
+            <span class="contador" id="contadorFiltro"></span>
+        </div>
+
+        <div class="listas">
+
+            <section class="lista lista-positiva">
+                <header class="lista-cabecera">
+                    <h3>Comentarios positivos</h3>
+                    <span class="chip" id="chip-positivos">0</span>
+                </header>
+                <ul id="lista-positivos" class="comentarios"></ul>
+                <p class="vacio" id="vacio-positivos">Sin comentarios positivos.</p>
+                <p class="vacio" id="filtro-positivos" hidden>No hay coincidencias.</p>
+            </section>
+
+            <section class="lista lista-neutra">
+                <header class="lista-cabecera">
+                    <h3>Comentarios neutros</h3>
+                    <span class="chip" id="chip-neutros">0</span>
+                </header>
+                <ul id="lista-neutros" class="comentarios"></ul>
+                <p class="vacio" id="vacio-neutros">Sin comentarios neutros.</p>
+                <p class="vacio" id="filtro-neutros" hidden>No hay coincidencias.</p>
+            </section>
+
+            <section class="lista lista-negativa">
+                <header class="lista-cabecera">
+                    <h3>Comentarios negativos</h3>
+                    <span class="chip" id="chip-negativos">0</span>
+                </header>
+                <ul id="lista-negativos" class="comentarios"></ul>
+                <p class="vacio" id="vacio-negativos">Sin comentarios negativos.</p>
+                <p class="vacio" id="filtro-negativos" hidden>No hay coincidencias.</p>
+            </section>
+
+        </div>
+    </section>
+
+</main>
+
+<footer class="pie contenedor">
+    <p>
+        Análisis de apoyo basado en un léxico en español y VADER.
+        Revisa los comentarios ambiguos, irónicos o con mucho contexto.
+    </p>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const archivoInput = $("archivo");
+const zona = $("zona");
+const nombreArchivo = $("nombreArchivo");
+const botonAnalizar = $("analizar");
+const botonDescargar = $("descargar");
+const botonGuardados = $("btnGuardados");
+const estado = $("estado");
+const resultados = $("resultados");
+const buscar = $("buscar");
+
+const SENTIMIENTOS = ["Positivo", "Neutro", "Negativo"];
+const CLAVES = { Positivo: "positivos", Neutro: "neutros", Negativo: "negativos" };
+const MINUSCULAS = { Positivo: "positiva", Neutro: "neutra", Negativo: "negativa" };
+
+let archivoSeleccionado = null;
+let ultimoResultado = null;
+let origen = null;
+let ocupado = false;
+let totalActual = 0;
+
+function mostrarEstado(mensaje, tipo = "info") {
+    estado.textContent = mensaje;
+    estado.hidden = !mensaje;
+    estado.className = "estado" + (tipo === "info" ? "" : " " + tipo);
+}
+
+function actualizarBotones() {
+    botonAnalizar.disabled = ocupado || !archivoSeleccionado;
+    botonDescargar.disabled = ocupado || !ultimoResultado;
+    botonGuardados.disabled = ocupado;
+    archivoInput.disabled = ocupado;
+}
+
+function bloquear(valor) {
+    ocupado = valor;
+    actualizarBotones();
+}
+
+function formatearTamano(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function seleccionarArchivo(archivo) {
+    if (!archivo) return;
+
+    if (!/\.csv$/i.test(archivo.name)) {
+        mostrarEstado("Selecciona un archivo con extensión .csv.", "error");
+        return;
+    }
+
+    if (archivo.size > 5 * 1024 * 1024) {
+        mostrarEstado("El archivo supera el máximo de 5 MB.", "error");
+        return;
+    }
+
+    archivoSeleccionado = archivo;
+    nombreArchivo.textContent = `${archivo.name} · ${formatearTamano(archivo.size)}`;
+    nombreArchivo.hidden = false;
+    zona.classList.add("con-archivo");
+
+    ultimoResultado = null;
+    origen = null;
+    resultados.hidden = true;
+    mostrarEstado("");
+    actualizarBotones();
+}
+
+async function enviar(ruta, opciones = {}) {
+    const configuracion = { method: opciones.metodo || "POST" };
+
+    if (opciones.archivo) {
+        const datos = new FormData();
+        datos.append("archivo", opciones.archivo);
+        configuracion.body = datos;
+    }
+
+    let respuesta;
+    try {
+        respuesta = await fetch(ruta, configuracion);
+    } catch {
+        throw new Error("No se pudo conectar con el servidor. Verifica que esté en marcha.");
+    }
+
+    if (!respuesta.ok) {
+        const cuerpo = await respuesta.json().catch(() => ({}));
+        const detalle = typeof cuerpo.detail === "string"
+            ? cuerpo.detail
+            : "No se pudo procesar la solicitud.";
+        throw new Error(detalle);
+    }
+
+    return respuesta;
+}
+
+function calcularResumen(datos) {
+    const resumen = datos.resumen || {};
+    let total = datos.total;
+
+    if (typeof total !== "number") {
+        total = SENTIMIENTOS.reduce(
+            (suma, sentimiento) => suma + (datos[sentimiento] || []).length,
+            0
+        );
+    }
+
+    const categorias = {};
+
+    for (const sentimiento of SENTIMIENTOS) {
+        const cantidad = resumen[sentimiento]?.total
+            ?? (datos[sentimiento] || []).length;
+        const porcentaje = resumen[sentimiento]?.porcentaje
+            ?? (total ? (cantidad / total) * 100 : 0);
+
+        categorias[sentimiento] = {
+            total: cantidad,
+            porcentaje: Math.round(Number(porcentaje) * 10) / 10
+        };
+    }
+
+    return { total, categorias };
+}
+
+function agruparDetalles(datos) {
+    const grupos = { Positivo: [], Neutro: [], Negativo: [] };
+
+    if (Array.isArray(datos.detalles) && datos.detalles.length) {
+        for (const detalle of datos.detalles) {
+            if (grupos[detalle.sentimiento]) {
+                grupos[detalle.sentimiento].push(detalle);
+            }
+        }
+        return grupos;
+    }
+
+    for (const sentimiento of SENTIMIENTOS) {
+        for (const texto of datos[sentimiento] || []) {
+            grupos[sentimiento].push({ texto });
+        }
+    }
+
+    return grupos;
+}
+
+function crearBadge(texto, clase) {
+    const badge = document.createElement("span");
+    badge.className = clase;
+    badge.textContent = texto;
+    return badge;
+}
+
+function crearItem(detalle) {
+    const item = document.createElement("li");
+    item.className = "comentario";
+    item.dataset.texto = (detalle.texto || "").toLocaleLowerCase("es");
+
+    const parrafo = document.createElement("p");
+    parrafo.className = "comentario-texto";
+    parrafo.textContent = detalle.texto || "";
+    item.appendChild(parrafo);
+
+    const meta = document.createElement("div");
+    meta.className = "comentario-meta";
+
+    if (typeof detalle.puntaje === "number") {
+        const signo = detalle.puntaje > 0 ? "+" : "";
+        const clase = detalle.puntaje >= 0.12
+            ? "positivo"
+            : detalle.puntaje <= -0.12 ? "negativo" : "neutro";
+        const badge = crearBadge(`Puntaje ${signo}${detalle.puntaje.toFixed(2)}`, `puntaje ${clase}`);
+        badge.title = "Puntaje de -1 (muy negativo) a 1 (muy positivo)";
+        meta.appendChild(badge);
+    }
+
+    if (typeof detalle.confianza === "number") {
+        meta.appendChild(
+            crearBadge(`Confianza ${Math.round(detalle.confianza * 100)}%`, "confianza")
+        );
+    }
+
+    const partes = [];
+    if (detalle.autor) partes.push(`Autor: ${detalle.autor}`);
+    if (detalle.fecha) partes.push(`Fecha: ${detalle.fecha}`);
+    if (partes.length) {
+        const textoMeta = document.createElement("span");
+        textoMeta.textContent = partes.join(" · ");
+        meta.appendChild(textoMeta);
+    }
+
+    if (detalle.url && /^https?:\/\//i.test(detalle.url)) {
+        const enlace = document.createElement("a");
+        enlace.href = detalle.url;
+        enlace.target = "_blank";
+        enlace.rel = "noopener noreferrer";
+        enlace.textContent = "Fuente";
+        meta.appendChild(enlace);
+    }
+
+    if (meta.childElementCount) item.appendChild(meta);
+
+    const claves = [...(detalle.positivas || []), ...(detalle.negativas || [])];
+    if (claves.length) {
+        const señales = document.createElement("p");
+        señales.className = "claves";
+        señales.textContent = "Señales: " + [...new Set(claves)].slice(0, 8).join(", ");
+        item.appendChild(señales);
+    }
+
+    return item;
+}
+
+function renderizarLista(sentimiento, detalles) {
+    const clave = CLAVES[sentimiento];
+    const lista = $(`lista-${clave}`);
+    lista.replaceChildren();
+
+    for (const detalle of detalles) {
+        lista.appendChild(crearItem(detalle));
+    }
+
+    $(`vacio-${clave}`).hidden = detalles.length > 0;
+    $(`filtro-${clave}`).hidden = true;
+    $(`chip-${clave}`).textContent = detalles.length;
+}
+
+function aplicarFiltro() {
+    const consulta = buscar.value.trim().toLocaleLowerCase("es");
+    let visiblesTotales = 0;
+
+    for (const sentimiento of SENTIMIENTOS) {
+        const clave = CLAVES[sentimiento];
+        const items = [...$(`lista-${clave}`).querySelectorAll(".comentario")];
+        let visibles = 0;
+
+        for (const item of items) {
+            const coincide = !consulta || item.dataset.texto.includes(consulta);
+            item.hidden = !coincide;
+            if (coincide) visibles += 1;
+        }
+
+        visiblesTotales += visibles;
+        $(`vacio-${clave}`).hidden = items.length > 0;
+        $(`filtro-${clave}`).hidden = !(items.length > 0 && visibles === 0 && consulta);
+    }
+
+    $("contadorFiltro").textContent = consulta
+        ? `${visiblesTotales} de ${totalActual} comentarios`
+        : `${totalActual} comentarios analizados`;
+}
+
+function renderizar(datos, etiquetaOrigen) {
+    ultimoResultado = datos;
+    const { total, categorias } = calcularResumen(datos);
+    totalActual = total;
+
+    $("origen").textContent = etiquetaOrigen;
+    $("total").textContent = total;
+    $("selloTotal").textContent = `${total} comentario${total === 1 ? "" : "s"}`;
+
+    for (const sentimiento of SENTIMIENTOS) {
+        const clave = CLAVES[sentimiento];
+        const datosCategoria = categorias[sentimiento];
+
+        $(`total-${clave}`).textContent = datosCategoria.total;
+        $(`pct-${clave}`).textContent = `${datosCategoria.porcentaje}%`;
+        $(`mini-${clave}`).style.width = `${datosCategoria.porcentaje}%`;
+        $(`barra-${MINUSCULAS[sentimiento]}`).style.width =
+            `${datosCategoria.porcentaje}%`;
+    }
+
+    const grupos = agruparDetalles(datos);
+    for (const sentimiento of SENTIMIENTOS) {
+        renderizarLista(sentimiento, grupos[sentimiento]);
+    }
+
+    buscar.value = "";
+    resultados.hidden = false;
+    aplicarFiltro();
+}
+
+zona.addEventListener("keydown", evento => {
+    if (evento.key === "Enter" || evento.key === " ") {
+        evento.preventDefault();
+        archivoInput.click();
+    }
+});
+
+for (const nombreEvento of ["dragenter", "dragover"]) {
+    zona.addEventListener(nombreEvento, evento => {
+        evento.preventDefault();
+        zona.classList.add("arrastrando");
+    });
+}
+
+for (const nombreEvento of ["dragleave", "drop"]) {
+    zona.addEventListener(nombreEvento, evento => {
+        evento.preventDefault();
+        zona.classList.remove("arrastrando");
+    });
+}
+
+zona.addEventListener("drop", evento => {
+    seleccionarArchivo(evento.dataTransfer.files[0]);
+});
+
+archivoInput.addEventListener("change", () => {
+    seleccionarArchivo(archivoInput.files[0]);
+});
+
+buscar.addEventListener("input", aplicarFiltro);
+
+$("formulario").addEventListener("submit", async evento => {
+    evento.preventDefault();
+
+    if (!archivoSeleccionado) {
+        mostrarEstado("Selecciona un archivo CSV antes de analizar.", "error");
+        return;
+    }
+
+    bloquear(true);
+    resultados.hidden = true;
+    mostrarEstado("Analizando comentarios...");
+
+    try {
+        const respuesta = await enviar("/analizar-csv", {
+            archivo: archivoSeleccionado
+        });
+        const datos = await respuesta.json();
+
+        origen = "archivo";
+        renderizar(datos, `Archivo: ${archivoSeleccionado.name}`);
+        mostrarEstado(
+            `Análisis completado: ${datos.total} comentario${datos.total === 1 ? "" : "s"}.`,
+            "exito"
+        );
+    } catch (error) {
+        mostrarEstado(error.message, "error");
+    } finally {
+        bloquear(false);
+    }
+});
+
+botonGuardados.addEventListener("click", async () => {
+    bloquear(true);
+    mostrarEstado("Analizando los comentarios guardados en el servidor...");
+
+    try {
+        const respuesta = await enviar("/analizar-guardados");
+        const datos = await respuesta.json();
+
+        origen = "guardados";
+        renderizar(datos, "Comentarios guardados en el servidor");
+        mostrarEstado(
+            `Análisis completado: ${datos.total} comentario${datos.total === 1 ? "" : "s"} guardados.`,
+            "exito"
+        );
+    } catch (error) {
+        mostrarEstado(error.message, "error");
+    } finally {
+        bloquear(false);
+    }
+});
+
+botonDescargar.addEventListener("click", async () => {
+    if (!ultimoResultado) return;
+
+    if (origen === "archivo" && !archivoSeleccionado) {
+        mostrarEstado("Vuelve a seleccionar el archivo CSV.", "error");
+        return;
+    }
+
+    const ruta = origen === "guardados"
+        ? "/descargar-word-guardados"
+        : "/descargar-word";
+
+    bloquear(true);
+    mostrarEstado("Generando el documento Word...");
+
+    try {
+        const respuesta = await enviar(
+            ruta,
+            origen === "archivo" ? { archivo: archivoSeleccionado } : {}
+        );
+        const blob = await respuesta.blob();
+        const url = URL.createObjectURL(blob);
+
+        const enlace = document.createElement("a");
+        enlace.href = url;
+        enlace.download = "Reporte_Comentarios.docx";
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        mostrarEstado("Descarga iniciada.", "exito");
+    } catch (error) {
+        mostrarEstado(error.message, "error");
+    } finally {
+        bloquear(false);
+    }
+});
+
+actualizarBotones();
+
+if (new URLSearchParams(window.location.search).get("guardados")) {
+    botonGuardados.click();
+}
+</script>
+
+</body>
+</html>
